@@ -23,7 +23,18 @@
 # Jupyter notebook
 *.ipynb  text eol=lf
 
-# Note: .db, .p, and .pkl files are associated
-# with the python modules ``pickle``, ``dbm.*``,
-# ``shelve``, ``marshal``, ``anydbm``, & ``bsddb``
-# (among others).
+# Normalizza tutti i file di testo; LF nel repo
+* text=auto
+
+# Forza LF dove serve (script, workflow, QML)
+*.qml    text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.md     text eol=lf
+*.txt    text eol=lf
+*.json   text eol=lf
+*.sh     text eol=lf
+
+# Windows: CRLF per gli script PowerShell
+*.ps1    text eol=crlf
+*.bat    text eol=crlf

@@ -10,6 +10,7 @@ class VarEditViewModel(QObject):
     # Dynamic list
     variablesChanged = Signal()
     functionsChanged = Signal()
+    connectedChanged = Signal()
     serialConnectionStarted = Signal()
     serialConnectionFinished = Signal(bool, str)
     variableSent = Signal(str, bool, str)   # (name, success, message)
@@ -23,6 +24,12 @@ class VarEditViewModel(QObject):
         super().__init__()
         self._variables = [] # {"name": str, "type": str, "value": str, "can_set": bool}
         self._functions = [] # {"name": str}
+        self._communication = None  # Serial connection object
+        self._connected = False
+
+    def get_connected(self):
+        return self._connected
+    connected = Property(bool, get_connected, notify=connectedChanged)
 
     def get_variables(self):
         return self._variables
@@ -101,7 +108,9 @@ class VarEditViewModel(QObject):
             ip_address: indirizzo IP (solo per Net/Tcp)
         """
         self.serialConnectionStarted.emit()
-        
+        self._connected = False
+        self.connectedChanged.emit()
+
         try:
             # Connessione seriale standard
             communication = SerialX(port, baudrate)
@@ -119,6 +128,7 @@ class VarEditViewModel(QObject):
                     "name": var['name'],
                     "type": var['type'],
                     "value":  communication.get(var['type'], var['name'], var['is_virtual']),
+                    "is_virtual": var['is_virtual'],
                     "can_set": var['can_set']
                 })
             
@@ -128,10 +138,14 @@ class VarEditViewModel(QObject):
 
             self.loadVariables(variables_data, functions_data)
             
+            self._connected = True
+            self.connectedChanged.emit()
             self.serialConnectionFinished.emit(True, f"Connected to {port} at {baudrate} baud")
                 
         except Exception as e:
             self._communication = None  # Reset della connessione in caso di errore
+            self._connected = False
+            self.connectedChanged.emit()
             self.serialConnectionFinished.emit(False, f"Serial connection error: {str(e)}")
 
     # --- azioni ---
@@ -180,6 +194,34 @@ class VarEditViewModel(QObject):
             print(f"Error running function {name}: {str(e)}")
             self.functionRun.emit(name, False, f"Error running {name}: {str(e)}")
             raise
+
+    @Slot()
+    def refreshVariables(self):
+        """
+        Ricarica i valori attuali di tutte le variabili dal dispositivo seriale.
+
+        Aggiorna solo il campo "value" di ogni variabile esistente con i valori attualmente presenti sul device.
+        """
+        if not self._communication:
+            print("No active serial connection - cannot refresh variables")
+            self.serialConnectionFinished.emit(False, "Cannot refresh: no connection")
+            return
+
+        try:
+            print("Refreshing all variable values from device...")
+
+            # Per ogni variabile esistente, ottiene il valore attuale dal device
+            for var in self._variables:
+                # Ottieni il valore attuale della variabile dal device
+                new_value = self._communication.get(var['type'], var['name'], var['is_virtual'])
+                var['value'] = new_value
+
+            self.variablesChanged.emit()
+            print("Variables refreshed successfully")
+
+        except Exception as e:
+            print(f"Error refreshing variables: {str(e)}")
+            self.serialConnectionFinished.emit(False, f"Refresh error: {str(e)}")
 
     @Slot()
     def exportData(self):

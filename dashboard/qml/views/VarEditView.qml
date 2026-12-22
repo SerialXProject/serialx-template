@@ -43,13 +43,54 @@ RowLayout {
         Layout.preferredWidth: 1
         spacing: 12
 
-        Text {
-            text: "VARIABLES"
-            font.pixelSize: 12
-            font.bold: true
-            font.letterSpacing: 1
-            color: appWindow.colorOnSurfaceVariant
-            font.family: appWindow.monoFont.name
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Text {
+                text: "VARIABLES"
+                font.pixelSize: 12
+                font.bold: true
+                font.letterSpacing: 1
+                color: appWindow.colorOnSurfaceVariant
+                font.family: appWindow.monoFont.name
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Button {
+                id: refreshButton
+                Layout.preferredWidth: 36
+                Layout.preferredHeight: 36
+                padding: 0
+                enabled: varEditViewModel !== null && varEditViewModel.connected
+                onClicked: varEditViewModel.refreshVariables()
+
+                background: Rectangle {
+                    radius: 8
+                    color: appWindow.colorPrimaryContainer
+                    opacity: refreshButton.enabled ? (refreshButton.pressed ? 0.8 : 1) : 0.55
+                }
+
+                contentItem: Text {
+                    text: "↻"
+                    font.pixelSize: 20
+                    color: appWindow.colorOnPrimaryContainer
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                ToolTip.visible: hovered
+                ToolTip.text: refreshButton.enabled ? "Aggiorna valori variabili" : "Collega un dispositivo prima di aggiornare"
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: appWindow.colorOutline
         }
 
         // Header colonne

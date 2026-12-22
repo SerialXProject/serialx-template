@@ -6,9 +6,10 @@
 # scaricare il template da github nei file temporanei
 # estrai il contenuto nei file temporanei
 # copia i file da firmware/ locale alla firmware/ temporanea
+# copia i file da tests/ locale alla tests/ temporanea // TODO
 # copia i file da dashboard/docs/* locale alla dashboard/docs/* temporanea
 # copia i file da dashboard/assets/* locale alla dashboard/assets/* temporanea
-# copia i file da dashboard/helpers/* locale alla dashboard/helpers/* temporanea // TODO: escludi updates.py e logger.py
+# copia i file da dashboard/helpers/* locale alla dashboard/helpers/* temporanea
 # copia i file da dashboard/qml/components/customs/* locale alla dashboard/qml/components/customs/* temporanea
 # copia il file dashboard/qml/views/CustomView.qml locale alla dashboard/qml/views/CustomView.qml temporanea
 # copia il file dashboard/viewmodels/custom_viewmodel.py locale alla dashboard/viewmodels/custom_viewmodel.py temporanea
@@ -191,19 +192,49 @@ Write-Host "Nota: i file presenti solo in locale e non nel template NON vengono 
 
 $answer = Read-Host "Sovrascrivere il progetto in '$localRoot' con il template aggiornato? (s/N)"
 if ($answer -match '^[sSyY]') {
-    try {
-        Get-ChildItem -LiteralPath $template -Force |
-            Where-Object { $_.Name -ne ".git" } |
-            Copy-Item -Destination $localRoot -Recurse -Force
+    $failed = @()
+    $applied = 0
+
+    Get-ChildItem -LiteralPath $template -Recurse -File -Force |
+        Where-Object { $_.FullName -notmatch '[\\/]\.git[\\/]' } |
+        ForEach-Object {
+            $rel    = $_.FullName.Substring($template.Length).TrimStart('\', '/')
+            $target = Join-Path $localRoot $rel
+            try {
+                New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
+
+                # Rimuovi Read-Only/Hidden/System dalla destinazione, altrimenti Copy-Item -Force fallisce
+                $hadAttributes = $null
+                if (Test-Path -LiteralPath $target) {
+                    $item = Get-Item -LiteralPath $target -Force
+                    $hadAttributes = $item.Attributes
+                    $item.Attributes = 'Normal'
+                }
+
+                Copy-Item -LiteralPath $_.FullName -Destination $target -Force
+
+                # Ripristina gli attributi originali (es. Hidden+System dei desktop.ini)
+                if ($null -ne $hadAttributes) {
+                    (Get-Item -LiteralPath $target -Force).Attributes = $hadAttributes
+                }
+                $applied++
+            } catch {
+                $failed += $rel
+                Write-Host "  [errore] $rel : $_" -ForegroundColor Red
+            }
+        }
+
+    Write-Host "File applicati: $applied" -ForegroundColor Green
+
+    if ($failed.Count -eq 0) {
         Remove-Item $tempBase -Recurse -Force -ErrorAction SilentlyContinue
         Write-Host "Progetto aggiornato." -ForegroundColor Green
-    } catch {
-        Write-Host "Errore durante l'applicazione: $_" -ForegroundColor Red
-        Write-Host "Puoi ripristinare dal backup: $backupZip" -ForegroundColor Yellow
-        exit 1
+    } else {
+        Write-Host "Non copiati ($($failed.Count)):" -ForegroundColor Yellow
+        $failed | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
+        Write-Host "Il template resta in: $template" -ForegroundColor Yellow
+        Write-Host "Backup: $backupZip" -ForegroundColor Yellow
     }
-} else {
-    Write-Host "Nessuna modifica al progetto. Il template resta in: $template" -ForegroundColor Yellow
 }
 
 Write-Host "`nOperazione completata." -ForegroundColor Cyan
