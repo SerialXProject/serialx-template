@@ -5,6 +5,7 @@ import QtQuick.Layouts
 
 Page {
     id: page
+    property bool networkPortSelected: portCombo.currentText === "Net/Tcp"
 
     // --- Export / Import state ---
     QtObject {
@@ -345,12 +346,13 @@ Page {
 
                 Item {
                     Layout.fillWidth: true
+                    Layout.maximumWidth: 140
                 }
 
                 // Port Settings
                 Rectangle {
                     height: 50
-                    width: 300
+                    width: 400
                     color: appWindow.colorSurface
                     radius: 10
                     border.color: appWindow.colorOutline
@@ -419,7 +421,7 @@ Page {
                         }
 
                         Text {
-                            text: portCombo.currentText === "NET(TCP)" ? "IP ADDRESS" : "BAUD RATE"
+                            text: page.networkPortSelected ? "IP:PORT" : "BAUD RATE"
                             font.pixelSize: 10
                             color: appWindow.colorOnSurfaceVariant
                             font.family: appWindow.monoFont.name
@@ -428,8 +430,9 @@ Page {
                         ComboBox {
                             id: baudCombo
 
-                            visible: portCombo.currentText !== "NET(TCP)"
+                            visible: !page.networkPortSelected
                             popup.width: 75
+                            width: 125
                             model: ["9600", "19200", "38400", "57600", "115200"]
 
                             popup.background: Rectangle {
@@ -474,9 +477,10 @@ Page {
                         TextField {
                             id: ipField
 
-                            visible: portCombo.currentText === "NET(TCP)"
+                            visible: page.networkPortSelected
                             Layout.fillWidth: true
-                            placeholderText: "192.168.1.100"
+                            placeholderText: "192.168.1.100:0000"
+                            width: 125
                             color: appWindow.colorOnSurface
                             font.pixelSize: 14
                             font.family: appWindow.monoFont.name
@@ -487,7 +491,7 @@ Page {
                             }
 
                             validator: RegularExpressionValidator {
-                                regularExpression: /^(\d{1,3}\.){0,3}\d{0,3}$/
+                                regularExpression: /^(\d{1,3}\.){0,3}\d{0,3}(:\d{0,5})?$/
                             }
                         }
                     }
@@ -505,7 +509,7 @@ Page {
                             if (contentState.activeMode === "var_edit") {
                                 // In var_edit mode: direct serial connection without navigating to LoadingView
                                 let port = portCombo.currentText;
-                                let baudrate = portCombo.currentText === "Net/Tcp" ? "Net/Tcp" : baudCombo.currentText;
+                                let baudrate = page.networkPortSelected ? "Net/Tcp" : baudCombo.currentText;
                                 let ipAddress = ipField.text;
                                 varEditViewModel.connectDevice(port, baudrate, ipAddress);
                             } else {
